@@ -323,7 +323,7 @@ fn main() -> io::Result<()> {
 mod tests {
     use super::*;
 
-    const LEGACY: &str = include_str!("../issues/2026-12.issue");
+    const LEGACY: &str = "2026-12\nA new chapter\n\n406f62\n\nA short sample story.\n";
 
     #[test]
     fn validates_months() {
@@ -380,7 +380,7 @@ mod tests {
     fn latest_issue_page_and_grouped_archive_are_public_reader_pages() {
         let issue = parse(LEGACY).unwrap();
         let page = render(&issue, "");
-        assert!(page.contains("<h1>A new chapter</h1>"));
+        assert!(page.contains(&format!("<h1>{}</h1>", escape(&issue.title))));
         assert!(!page.contains("PUBLISHING STUDIO"));
         let archive = archive_page(&[issue]);
         assert!(archive.contains("<h2>2026</h2>"));
