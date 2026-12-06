@@ -1,10 +1,127 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Newsletter editor</title><link rel="stylesheet" href="style.css"></head><body><header class="nav"><a class="brand" href="index.html">THE MONTHLY EDIT<span>●</span></a><nav><a href="index.html">Read newsletter</a></nav></header><main class="editor"><div class="eyebrow">PUBLISHING STUDIO</div><h1>Create an edition.</h1><p>Write, add a cover photo and export your monthly issue. Upload the exported file to your repository’s <code>issues/</code> folder. Your photo stays on your device until you upload the issue to GitHub.</p><form id="form"><label>Month<input id="month" type="month" required></label><label>Title<input id="title" required maxlength="150" placeholder="A month of small adventures"></label><label>Cover photo (optional)<input id="photo" type="file" accept="image/*"></label><label>Photo description (required if using a photo)<input id="alt" maxlength="250" placeholder="Sunset over the hills"></label><label>Monthly updates<textarea id="body" required maxlength="30000" placeholder="Write your updates here. Leave a blank line between paragraphs."></textarea></label><div class="preview" id="preview"><div class="eyebrow"><span class="swatch"></span> AUTO THEME / LIVE PREVIEW</div><h2 id="ptitle">Your next edition</h2><img id="pimage" alt="Cover preview" hidden><p id="pbody">Your writing will appear here.</p></div><div class="actions"><button id="export" type="submit">Download issue file</button></div><div class="status" id="status" role="status"></div></form><p class="hint">To edit an existing month, export an issue with the same month and replace the existing file. Only users with repository write access can publish. This editor does not store passwords or access tokens.</p></main><script>
-'use strict';
-const $=id=>document.getElementById(id); const now=new Date(); $('month').value=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
-let photo='',color='406f62',generation=0,busy=false;
-const hex=arr=>arr.map(n=>n.toString(16).padStart(2,'0')).join('');
-function preview(){const rgb=color.match(/../g).map(x=>parseInt(x,16));document.body.style.setProperty('--accent','#'+hex(rgb.map(x=>Math.floor(x*.44))));document.body.style.setProperty('--tint','#'+hex(rgb.map(x=>Math.floor((x*10+255*90)/100))));$('ptitle').textContent=$('title').value||'Your next edition';$('pbody').textContent=$('body').value||'Your writing will appear here.';$('pimage').hidden=!photo;if(photo)$('pimage').src='data:image/jpeg;base64,'+photo;else $('pimage').removeAttribute('src');}
-for(const id of ['title','body']) $(id).addEventListener('input',preview);
-$('photo').addEventListener('change',async()=>{const current=++generation;photo='';color='406f62';$('alt').required=false;const file=$('photo').files[0];if(!file){busy=false;$('export').disabled=false;$('status').textContent='';preview();return;}busy=true;$('export').disabled=true;$('status').textContent='Preparing photo…';let url;try{if(file.size>25*1024*1024)throw Error('Choose a photo under 25 MB.');url=URL.createObjectURL(file);const img=new Image();img.src=url;await img.decode();if(current!==generation)return;const canvas=document.createElement('canvas');const scale=Math.min(1,1400/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);photo=canvas.toDataURL('image/jpeg',.8).split(',')[1];if(!photo||photo.length>4000000)throw Error('Photo could not be compressed.');const sample=document.createElement('canvas');sample.width=sample.height=24;const sc=sample.getContext('2d');sc.drawImage(canvas,0,0,24,24);const pixels=sc.getImageData(0,0,24,24).data;let sum=[0,0,0],total=0;for(let i=0;i<pixels.length;i+=4){const a=[pixels[i],pixels[i+1],pixels[i+2]],spread=Math.max(...a)-Math.min(...a),mean=(a[0]+a[1]+a[2])/3;const weight=mean>22&&mean<242?1+spread/50:0;if(weight){sum=sum.map((s,j)=>s+a[j]*weight);total+=weight;}}if(total)color=hex(sum.map(s=>Math.round(s/total)));$('alt').required=true;$('status').textContent='Photo compressed; theme selected automatically.';}catch(e){if(current===generation){photo='';color='406f62';$('photo').value='';$('status').textContent=e.message||'Could not read photo.';}}finally{if(url)URL.revokeObjectURL(url);if(current===generation){busy=false;$('export').disabled=false;preview();}}});
-$('form').addEventListener('submit',event=>{event.preventDefault();if(busy)return;const month=$('month').value,title=$('title').value.trim(),alt=$('alt').value.trim(),body=$('body').value.trim();if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||!title||!body||(photo&&!alt)){$('status').textContent='Enter a valid month, title, updates and photo description.';return;}const raw=[month,title.replace(/[\r\n]/g,' '),alt.replace(/[\r\n]/g,' '),color,photo,body].join('\n')+'\n';const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([raw],{type:'text/plain;charset=utf-8'}));link.download=month+'.issue';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);$('status').textContent='Issue exported. Upload '+month+'.issue to the issues/ folder on GitHub and commit.';});preview();
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f2eb">
+  <title>Writing desk · The Monthly Edit</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="dashboard">
+  <header class="nav">
+    <a class="brand" href="index.html">THE MONTHLY EDIT<span>✳</span></a>
+    <nav>
+      <a href="index.html">Read the latest</a>
+      <a href="archive/index.html">Archive</a>
+      <button class="theme-toggle" type="button" data-theme-toggle aria-pressed="false">Dark mode</button>
+    </nav>
+  </header>
+
+  <main class="studio">
+    <section class="studio-heading">
+      <div class="eyebrow">YOUR PERSONAL WRITING DESK</div>
+      <h1>Make a month<br>worth keeping.</h1>
+      <p class="sub">A quiet place to gather the little things. Your published editions are saved in your GitHub repository and appear on the public homepage.</p>
+    </section>
+
+    <section class="connection-panel" aria-labelledby="github-heading">
+      <div>
+        <div class="eyebrow">CONNECTED PUBLICATION</div>
+        <h2 id="github-heading">GitHub repository</h2>
+        <p><code>Abishekbabu54/monthly-newsletter</code> · <code>main</code></p>
+      </div>
+      <div class="token-row">
+        <label for="token">Fine-grained GitHub token</label>
+        <div class="token-controls">
+          <input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste token for this session">
+          <button id="load-editions" class="button-secondary" type="button">Load editions</button>
+          <button id="clear-token" class="button-quiet" type="button">Clear</button>
+        </div>
+        <p class="hint">Create a token limited to this repository with <strong>Contents: Read and write</strong>. It stays in this page’s memory only—never in drafts, browser storage, or logs. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">Create a token ↗</a></p>
+      </div>
+      <div id="connection-status" class="status" role="status" aria-live="polite"></div>
+    </section>
+
+    <section id="restore-prompt" class="restore-panel" hidden>
+      <div>
+        <div class="eyebrow">LOCAL DRAFT FOUND</div>
+        <p>A draft saved on this device is available to restore.</p>
+      </div>
+      <div class="actions">
+        <button id="restore-draft" class="button-secondary" type="button">Restore draft</button>
+        <button id="discard-draft" class="button-quiet" type="button">Discard draft</button>
+      </div>
+    </section>
+
+    <div class="studio-grid">
+      <section class="writing-column">
+        <div class="section-topline">
+          <div>
+            <div class="eyebrow">EDITION DETAILS</div>
+            <h2>Start writing.</h2>
+          </div>
+          <span id="draft-status" class="draft-status" role="status">Draft autosaves on this device</span>
+        </div>
+
+        <div class="load-row">
+          <label for="saved-editions">Edit a published edition</label>
+          <div class="token-controls">
+            <select id="saved-editions" aria-label="Published editions">
+              <option value="">Load editions with your token</option>
+            </select>
+            <button id="load-selected" class="button-secondary" type="button" disabled>Open edition</button>
+          </div>
+        </div>
+
+        <form id="issue-form">
+          <div class="field-pair">
+            <label for="month">Month
+              <input id="month" name="month" type="month" required>
+            </label>
+            <label for="title">Edition title
+              <input id="title" name="title" maxlength="150" required placeholder="A month of small adventures">
+            </label>
+          </div>
+
+          <label for="photos">Photographs <span class="label-note">Up to 6 · compressed on your device</span>
+            <input id="photos" name="photos" type="file" accept="image/*" multiple>
+          </label>
+          <div id="photo-list" class="photo-list" aria-live="polite"></div>
+
+          <label for="body">Your month, in your words
+            <textarea id="body" name="body" rows="9" maxlength="30000" required placeholder="A meal that stayed with you, a place you found, something you learned…&#10;&#10;Separate thoughts with a blank line."></textarea>
+          </label>
+
+          <div class="form-actions">
+            <button id="publish" type="submit">Publish this edition <span aria-hidden="true">↗</span></button>
+            <span class="hint">Republishing a month asks first; previous versions remain in Git history.</span>
+          </div>
+          <div id="publish-status" class="status publish-status" role="status" aria-live="polite"></div>
+          <div id="deployment-status" class="deployment-status" hidden></div>
+        </form>
+      </section>
+
+      <aside class="preview-column">
+        <div class="preview-header">
+          <div>
+            <div class="eyebrow">LIVE PREVIEW</div>
+            <h2>As your readers will see it.</h2>
+          </div>
+          <span id="theme-swatch" class="theme-swatch" aria-label="Automatically selected theme"></span>
+        </div>
+        <article class="newsletter-preview" id="newsletter-preview">
+          <div class="eyebrow" id="preview-date">PERSONAL JOURNAL / YOUR MONTH</div>
+          <h3 id="preview-title">Your next edition</h3>
+          <div id="preview-photos" class="preview-photos"></div>
+          <div id="preview-body" class="preview-body"><p>Your writing will appear here.</p></div>
+        </article>
+        <p class="preview-note">The finished edition uses your photo colours for its accent and background. Readers can switch between light and dark themes.</p>
+      </aside>
+    </div>
+  </main>
+
+  <footer><span>THE MONTHLY EDIT</span><span>Your words stay yours.</span></footer>
+  <script src="site.js" defer></script>
+  <script type="module" src="dashboard.js"></script>
+</body>
+</html>
